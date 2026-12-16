@@ -43,8 +43,10 @@ class Openwiz < Formula
   def caveats
     <<~EOS
       This installs the openwiz command only. To put OpenWiz's skills into your
-      coding agents, tell your agent "Install OpenWiz" or run:
-        npx skills add openwizdev/WizSkills
+      coding agents, tell your agent "Install OpenWiz", or install the skill set
+      pinned by the release's wizskills.lock with `install skills` from the
+      installed release (step 4 of the install guide):
+        https://github.com/openwizdev/OpenWiz/blob/main/docs/install.md#what-happens-in-order
       OpenWiz's setup scripts use /usr/bin/python3 (Python 3.9 or later).
     EOS
   end
