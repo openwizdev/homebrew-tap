@@ -16,9 +16,52 @@ jobs:
       - name: Check formula syntax and downloads
         shell: ruby {0}
         run: |
+          require "ripper"
+          require "uri"
+
+          def check_downloads(statements)
+            downloads = 0
+            pending = false
+            statements.each do |statement|
+              case statement
+              in [:method_add_block, [:method_add_arg, [:fcall, [:@ident, /^on_/, _]], _],
+                  [:do_block, _, [:bodystmt, body, *]]]
+                downloads += check_downloads(body)
+              in [:command, [:@ident, "url" | "sha256" => name, _], args]
+                unless args in [:args_add_block, [[:string_literal, [:string_content, [:@tstring_content, value, _]]]], false]
+                  abort "Expected a literal #{name}"
+                end
+                if name == "url"
+                  abort "Missing sha256" if pending
+                  url = URI.parse(value)
+                  abort "Invalid HTTPS download URL" unless url.is_a?(URI::HTTPS) && url.host && url.path.size > 1
+                  pending = true
+                else
+                  abort "Unexpected sha256" unless pending
+                  abort "Invalid sha256" unless value.match?(/\A[0-9a-fA-F]{64}\z/)
+                  downloads += 1
+                  pending = false
+                end
+              else
+                next
+              end
+            end
+            abort "Missing download URL or sha256" if pending || downloads.zero?
+            downloads
+          rescue URI::InvalidURIError
+            abort "Invalid download URL"
+          end
+
           files = Dir.glob("Formula/*.rb")
           abort "No formulas found" if files.empty?
           files.each do |file|
             abort "Expected a regular formula file" if File.symlink?(file) || !File.file?(file)
-            abort "Invalid formula syntax" unless system("ruby", "-c", "--", file)
+            puts "Checking #{file.dump}"
+            abort "Invalid formula syntax" unless system("ruby", "-c", "--", file, err: File::NULL)
+            tree = Ripper.sexp(File.read(file))
+            unless tree in [:program, [[:class, _, [:var_ref, [:@const, "Formula", _]], [:bodystmt, body, *]]]]
+              abort "Expected a Formula subclass"
+            end
+            abort "Missing install method" unless body.any? { |s| s in [:def, [:@ident, "install", _], *] }
+            puts "Checked #{check_downloads(body)} downloads"
           end
