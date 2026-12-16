@@ -34,7 +34,7 @@ jobs:
                 if name == "url"
                   abort "Missing sha256" if pending
                   url = URI.parse(value)
-                  abort "Invalid HTTPS download URL" unless url.is_a?(URI::HTTPS) && url.host && url.path.size > 1
+                  abort "Invalid HTTPS download URL" unless url.is_a?(URI::HTTPS) && !url.host.to_s.empty? && url.path.size > 1
                   pending = true
                 else
                   abort "Unexpected sha256" unless pending
